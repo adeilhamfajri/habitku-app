@@ -1,3 +1,4 @@
+// Statistik kebiasaan (diubah di GitHub)
 import React, { useMemo } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
