@@ -1,0 +1,17 @@
+{
+  "cli": { "version": ">= 16.0.0", "appVersionSource": "local" },
+  "build": {
+    "apk": {
+      "distribution": "internal",
+      "android": { "buildType": "apk", "resourceClass": "medium" }
+    },
+    "aab": {
+      "distribution": "store",
+      "android": { "buildType": "app-bundle", "resourceClass": "medium" }
+    },
+    "simulator": {
+      "distribution": "internal",
+      "ios": { "simulator": true, "resourceClass": "medium" }
+    }
+  }
+}
