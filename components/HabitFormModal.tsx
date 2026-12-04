@@ -31,6 +31,7 @@ export function HabitFormModal({ visible, habit, onClose, onSave, onDelete }: Pr
   const [emoji, setEmoji] = useState<string>(HabitEmojis[0]);
   const [color, setColor] = useState<string>(HabitColors[0]);
   const [confirmDelete, setConfirmDelete] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (visible) {
@@ -38,40 +39,89 @@ export function HabitFormModal({ visible, habit, onClose, onSave, onDelete }: Pr
       setEmoji(habit?.emoji ?? HabitEmojis[0]);
       setColor(habit?.color ?? HabitColors[0]);
       setConfirmDelete(false);
+      setError(null);
     }
   }, [visible, habit]);
 
-  const canSave = name.trim().length > 0;
+  const handleSave = () => {
+    if (name.trim().length === 0) {
+      setError("Nama kebiasaan wajib diisi");
+      return;
+    }
+    onSave({ name, emoji, color });
+  };
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={onClose} accessibilityLabel="Tutup" />
         <View style={[styles.sheet, { backgroundColor: colors.surface, paddingBottom: insets.bottom + Spacing.lg }]}>
           <View style={[styles.handle, { backgroundColor: colors.border }]} />
+
+          {/* Header: Batal · Judul · Simpan — tetap terlihat saat keyboard terbuka */}
           <View style={styles.headerRow}>
-            <Text style={[styles.title, { color: colors.text }]}>{habit ? "Edit kebiasaan" : "Kebiasaan baru"}</Text>
-            <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Tutup">
-              <Ionicons name="close" size={26} color={colors.textMuted} />
+            <Pressable
+              onPress={onClose}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Batal"
+              style={({ pressed }) => [styles.headerBtn, { opacity: pressed ? 0.5 : 1 }]}
+            >
+              <Text style={[styles.headerBtnText, { color: colors.textMuted }]}>Batal</Text>
+            </Pressable>
+            <Text style={[styles.title, { color: colors.text }]} numberOfLines={1} accessibilityRole="header">
+              {habit ? "Edit kebiasaan" : "Kebiasaan baru"}
+            </Text>
+            <Pressable
+              onPress={handleSave}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Simpan kebiasaan"
+              style={({ pressed }) => [
+                styles.saveBtn,
+                { backgroundColor: colors.primaryDark, opacity: pressed ? 0.8 : 1 },
+              ]}
+            >
+              <Text style={[styles.saveText, { color: colors.onPrimary }]}>Simpan</Text>
             </Pressable>
           </View>
 
-          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <ScrollView
+            style={styles.scroll}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            automaticallyAdjustKeyboardInsets
+            showsVerticalScrollIndicator={false}
+          >
             <Text style={[styles.label, { color: colors.textMuted }]}>Nama</Text>
-            <View style={[styles.inputWrap, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
+            <View
+              style={[
+                styles.inputWrap,
+                { backgroundColor: colors.surfaceAlt, borderColor: error ? colors.danger : colors.border },
+              ]}
+            >
               <Text style={styles.inputEmoji}>{emoji}</Text>
               <TextInput
                 value={name}
-                onChangeText={setName}
+                onChangeText={(t) => {
+                  setName(t);
+                  if (error) setError(null);
+                }}
                 placeholder="Contoh: Jalan kaki 20 menit"
                 placeholderTextColor={colors.textMuted}
                 style={[styles.input, { color: colors.text }]}
                 maxLength={50}
                 autoFocus={!habit}
                 returnKeyType="done"
+                onSubmitEditing={handleSave}
                 accessibilityLabel="Nama kebiasaan"
               />
             </View>
+            {error && (
+              <Text style={[styles.errorText, { color: colors.danger }]} accessibilityLiveRegion="polite">
+                {error}
+              </Text>
+            )}
 
             <Text style={[styles.label, { color: colors.textMuted }]}>Ikon</Text>
             <View style={styles.grid}>
@@ -82,11 +132,12 @@ export function HabitFormModal({ visible, habit, onClose, onSave, onDelete }: Pr
                   accessibilityRole="button"
                   accessibilityLabel={`Ikon ${e}`}
                   accessibilityState={{ selected: e === emoji }}
-                  style={[
+                  style={({ pressed }) => [
                     styles.emojiCell,
                     {
                       backgroundColor: e === emoji ? color + "33" : colors.surfaceAlt,
                       borderColor: e === emoji ? color : "transparent",
+                      opacity: pressed ? 0.7 : 1,
                     },
                   ]}
                 >
@@ -104,27 +155,15 @@ export function HabitFormModal({ visible, habit, onClose, onSave, onDelete }: Pr
                   accessibilityRole="button"
                   accessibilityLabel={`Warna ${c}`}
                   accessibilityState={{ selected: c === color }}
-                  style={[styles.colorCell, { backgroundColor: c, borderColor: c === color ? colors.text : "transparent" }]}
+                  style={({ pressed }) => [
+                    styles.colorCell,
+                    { backgroundColor: c, borderColor: c === color ? colors.text : "transparent", opacity: pressed ? 0.7 : 1 },
+                  ]}
                 >
                   {c === color && <Ionicons name="checkmark" size={20} color="#FFFFFF" />}
                 </Pressable>
               ))}
             </View>
-
-            <Pressable
-              disabled={!canSave}
-              onPress={() => onSave({ name, emoji, color })}
-              accessibilityRole="button"
-              accessibilityLabel="Simpan kebiasaan"
-              style={({ pressed }) => [
-                styles.primaryBtn,
-                { backgroundColor: canSave ? colors.primaryDark : colors.border, opacity: pressed ? 0.85 : 1 },
-              ]}
-            >
-              <Text style={[styles.primaryText, { color: canSave ? "#FFFFFF" : colors.textMuted }]}>
-                {habit ? "Simpan perubahan" : "Tambah kebiasaan"}
-              </Text>
-            </Pressable>
 
             {habit && (
               <Pressable
@@ -159,31 +198,51 @@ const styles = StyleSheet.create({
     marginTop: "auto",
     borderTopLeftRadius: Radius.xl,
     borderTopRightRadius: Radius.xl,
+    borderCurve: "continuous",
     paddingHorizontal: Spacing.xl,
     paddingTop: Spacing.sm,
     maxHeight: "90%",
+    flexShrink: 1,
   },
+  scroll: { flexGrow: 0, flexShrink: 1 },
   handle: { alignSelf: "center", width: 40, height: 5, borderRadius: 3, marginBottom: Spacing.md },
-  headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: Spacing.md },
-  title: { fontSize: 20, fontWeight: "700" },
-  label: { fontSize: 13, fontWeight: "600", marginTop: Spacing.lg, marginBottom: Spacing.sm, textTransform: "uppercase", letterSpacing: 0.5 },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: Spacing.sm,
+    marginBottom: Spacing.xs,
+  },
+  headerBtn: { minHeight: 44, minWidth: 56, justifyContent: "center" },
+  headerBtnText: { fontSize: 16, fontWeight: "500" },
+  title: { flex: 1, fontSize: 17, fontWeight: "700", textAlign: "center" },
+  saveBtn: {
+    minHeight: 36,
+    minWidth: 56,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: Radius.pill,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  saveText: { fontSize: 15, fontWeight: "700" },
+  label: { fontSize: 13, fontWeight: "600", marginTop: Spacing.lg, marginBottom: Spacing.sm },
   inputWrap: { flexDirection: "row", alignItems: "center", borderRadius: Radius.md, borderWidth: 1, paddingHorizontal: Spacing.md },
   inputEmoji: { fontSize: 22, marginRight: Spacing.sm },
   input: { flex: 1, fontSize: 16, paddingVertical: 14 },
+  errorText: { fontSize: 13, marginTop: Spacing.xs, fontWeight: "500" },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.sm },
   emojiCell: { width: 48, height: 48, borderRadius: Radius.md, alignItems: "center", justifyContent: "center", borderWidth: 2 },
   colorCell: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", borderWidth: 3 },
-  primaryBtn: { marginTop: Spacing.xl, height: 52, borderRadius: Radius.md, alignItems: "center", justifyContent: "center" },
-  primaryText: { fontSize: 16, fontWeight: "700" },
   deleteBtn: {
-    marginTop: Spacing.md,
-    height: 48,
+    marginTop: Spacing.xl,
+    minHeight: 48,
     borderRadius: Radius.md,
     borderWidth: 1.5,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: Spacing.sm,
+    paddingHorizontal: Spacing.md,
   },
   deleteText: { fontSize: 15, fontWeight: "600" },
 });
