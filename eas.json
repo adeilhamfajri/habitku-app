@@ -11,7 +11,8 @@
         "resourceClass": "medium"
       },
       "env": {
-        "ORG_GRADLE_PROJECT_reactNativeArchitectures": "arm64-v8a,x86_64"
+        "ORG_GRADLE_PROJECT_reactNativeArchitectures": "arm64-v8a,x86_64",
+        "EAS_GRADLE_CACHE": "1"
       }
     },
     "aab": {
@@ -19,6 +20,9 @@
       "android": {
         "buildType": "app-bundle",
         "resourceClass": "medium"
+      },
+      "env": {
+        "EAS_GRADLE_CACHE": "1"
       }
     },
     "simulator": {
