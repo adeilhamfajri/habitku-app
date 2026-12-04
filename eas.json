@@ -1,17 +1,32 @@
 {
-  "cli": { "version": ">= 16.0.0", "appVersionSource": "local" },
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "local"
+  },
   "build": {
     "apk": {
       "distribution": "internal",
-      "android": { "buildType": "apk", "resourceClass": "medium" }
+      "android": {
+        "buildType": "apk",
+        "resourceClass": "medium"
+      },
+      "env": {
+        "ORG_GRADLE_PROJECT_reactNativeArchitectures": "arm64-v8a,x86_64"
+      }
     },
     "aab": {
       "distribution": "store",
-      "android": { "buildType": "app-bundle", "resourceClass": "medium" }
+      "android": {
+        "buildType": "app-bundle",
+        "resourceClass": "medium"
+      }
     },
     "simulator": {
       "distribution": "internal",
-      "ios": { "simulator": true, "resourceClass": "medium" }
+      "ios": {
+        "simulator": true,
+        "resourceClass": "medium"
+      }
     }
   }
 }
