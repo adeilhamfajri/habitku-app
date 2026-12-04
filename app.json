@@ -11,7 +11,7 @@
     "icon": "./assets/icon.png",
     "android": {
       "package": "com.mahirgpt.appa67e00fd3799",
-      "versionCode": 6,
+      "versionCode": 7,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#10B981"
@@ -19,7 +19,7 @@
     },
     "ios": {
       "bundleIdentifier": "com.mahirgpt.appa67e00fd3799",
-      "buildNumber": "6",
+      "buildNumber": "7",
       "supportsTablet": false,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
