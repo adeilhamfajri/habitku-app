@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Habit, HabitInput } from "@/types/habit";
 import { addDays, toKey, todayKey } from "@/lib/dates";
@@ -27,67 +27,127 @@ function sampleHabits(): Habit[] {
   ];
 }
 
+function isHabitArray(value: unknown): value is Habit[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (h) =>
+        typeof h === "object" &&
+        h !== null &&
+        typeof (h as Habit).id === "string" &&
+        typeof (h as Habit).name === "string" &&
+        Array.isArray((h as Habit).completions)
+    )
+  );
+}
+
 export function HabitsProvider({ children }: { children: React.ReactNode }) {
   const [habits, setHabits] = useState<Habit[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  // Selalu berisi daftar terbaru, supaya setiap perubahan bisa langsung ditulis ke HP.
+  const habitsRef = useRef<Habit[]>([]);
+  // Antrean penulisan: menjamin urutan simpan sama dengan urutan perubahan.
+  const writeQueue = useRef<Promise<void>>(Promise.resolve());
+  // Jika pemuatan gagal, jangan menimpa data lama di HP dengan daftar kosong.
+  const canPersist = useRef<boolean>(false);
+
+  const persist = useCallback((next: Habit[]) => {
+    if (!canPersist.current) return;
+    const json = JSON.stringify(next);
+    writeQueue.current = writeQueue.current
+      .then(() => AsyncStorage.setItem(STORAGE_KEY, json))
+      .catch((e: unknown) => {
+        console.warn("Gagal menyimpan kebiasaan", e);
+      });
+  }, []);
 
   useEffect(() => {
+    let cancelled = false;
     (async () => {
+      let initial: Habit[] = [];
       try {
         const raw = await AsyncStorage.getItem(STORAGE_KEY);
-        if (raw) setHabits(JSON.parse(raw) as Habit[]);
-        else setHabits(sampleHabits());
-      } catch {
-        setHabits([]);
-      } finally {
-        setLoading(false);
+        if (raw !== null) {
+          const parsed: unknown = JSON.parse(raw);
+          initial = isHabitArray(parsed) ? parsed : [];
+        } else {
+          initial = sampleHabits();
+        }
+        canPersist.current = true;
+        // Simpan langsung contoh awal agar restart berikutnya membaca data dari HP.
+        if (raw === null) persist(initial);
+      } catch (e: unknown) {
+        console.warn("Gagal memuat kebiasaan", e);
+        initial = [];
       }
+      if (cancelled) return;
+      habitsRef.current = initial;
+      setHabits(initial);
+      setLoading(false);
     })();
-  }, []);
-
-  useEffect(() => {
-    // Tunggu data lama selesai dimuat agar tidak tertimpa daftar kosong.
-    if (loading) return;
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(habits)).catch((e: unknown) => {
-      console.warn("Gagal menyimpan kebiasaan", e);
-    });
-  }, [habits, loading]);
-
-  const addHabit = useCallback((input: HabitInput) => {
-    const habit: Habit = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      name: input.name.trim(),
-      emoji: input.emoji,
-      color: input.color,
-      createdAt: todayKey(),
-      completions: [],
+    return () => {
+      cancelled = true;
     };
-    setHabits((prev) => [...prev, habit]);
-  }, []);
+  }, [persist]);
 
-  const updateHabit = useCallback((id: string, input: HabitInput) => {
-    setHabits((prev) =>
-      prev.map((h) => (h.id === id ? { ...h, name: input.name.trim(), emoji: input.emoji, color: input.color } : h))
-    );
-  }, []);
+  /** Hitung daftar baru, tampilkan, dan langsung tulis ke penyimpanan HP. */
+  const commit = useCallback(
+    (updater: (prev: Habit[]) => Habit[]) => {
+      const next = updater(habitsRef.current);
+      habitsRef.current = next;
+      setHabits(next);
+      persist(next);
+    },
+    [persist]
+  );
 
-  const deleteHabit = useCallback((id: string) => {
-    setHabits((prev) => prev.filter((h) => h.id !== id));
-  }, []);
+  const addHabit = useCallback(
+    (input: HabitInput) => {
+      const habit: Habit = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        name: input.name.trim(),
+        emoji: input.emoji,
+        color: input.color,
+        createdAt: todayKey(),
+        completions: [],
+      };
+      commit((prev) => [...prev, habit]);
+    },
+    [commit]
+  );
 
-  const toggleToday = useCallback((id: string) => {
-    const key = todayKey();
-    setHabits((prev) =>
-      prev.map((h) => {
-        if (h.id !== id) return h;
-        const done = h.completions.includes(key);
-        return {
-          ...h,
-          completions: done ? h.completions.filter((c) => c !== key) : [...h.completions, key],
-        };
-      })
-    );
-  }, []);
+  const updateHabit = useCallback(
+    (id: string, input: HabitInput) => {
+      commit((prev) =>
+        prev.map((h) => (h.id === id ? { ...h, name: input.name.trim(), emoji: input.emoji, color: input.color } : h))
+      );
+    },
+    [commit]
+  );
+
+  const deleteHabit = useCallback(
+    (id: string) => {
+      commit((prev) => prev.filter((h) => h.id !== id));
+    },
+    [commit]
+  );
+
+  const toggleToday = useCallback(
+    (id: string) => {
+      const key = todayKey();
+      commit((prev) =>
+        prev.map((h) => {
+          if (h.id !== id) return h;
+          const done = h.completions.includes(key);
+          return {
+            ...h,
+            completions: done ? h.completions.filter((c) => c !== key) : [...h.completions, key],
+          };
+        })
+      );
+    },
+    [commit]
+  );
 
   const value = useMemo<HabitsContextValue>(
     () => ({ habits, loading, addHabit, updateHabit, deleteHabit, toggleToday }),
