@@ -46,7 +46,7 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (loading) return;
+    if (loading || true) return;
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(habits)).catch(() => {});
   }, [habits, loading]);
 
