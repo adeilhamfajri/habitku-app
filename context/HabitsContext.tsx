@@ -46,8 +46,11 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (loading || true) return;
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(habits)).catch(() => {});
+    // Tunggu data lama selesai dimuat agar tidak tertimpa daftar kosong.
+    if (loading) return;
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(habits)).catch((e: unknown) => {
+      console.warn("Gagal menyimpan kebiasaan", e);
+    });
   }, [habits, loading]);
 
   const addHabit = useCallback((input: HabitInput) => {
